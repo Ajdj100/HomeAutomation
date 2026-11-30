@@ -194,10 +194,6 @@ sequence:
           {% endif %}
         {% endif %}
         {{ idx }}
-      # Get the H/S of next colors.
-      hsv_next_csv: "{{ color_hsv_list[i_next] }}"
-      hue_next: '{{ hsv_next_csv.split("|")[0] }}'
-      sat_next: '{{ (hsv_next_csv.split("|")[1])|float * 100 }}'
       # Light to interact with
       lights_to_change: "{{
         expand(light)
