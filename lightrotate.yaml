@@ -158,11 +158,11 @@ variables:
   light: !input "light"
   color_tracker: !input "color_tracker"
   transition_seconds: >-
-    {{ transition.get('hours', 0) * 3600
-     + transition.get('minutes', 0) * 60
-     + transition.get('seconds', 0)
-     + transition.get('milliseconds', 0) / 1000 }}
-  color_count: "{{ color_hsv_list | length | int - 1}}"  
+    {% set duration = transition | default({'milliseconds': 400}) %}
+    {{ duration.get('hours', 0) * 3600
+     + duration.get('minutes', 0) * 60
+     + duration.get('seconds', 0)
+     + duration.get('milliseconds', 0) / 1000 }}
   color_rgbs:
     - !input "color_1"
     - !input "color_2"
@@ -176,24 +176,20 @@ variables:
     - !input "color_10"
     - !input "color_11"
     - !input "color_12"
+  colors: "{{ color_rgbs | reject('equalto', [0, 0, 0]) | list }}"
+  color_count: "{{ colors | length }}"
 
 sequence:
+  # Black entries are omitted; an empty palette must not reach color lookup.
+  - if: "{{ color_count | int == 0 }}"
+    then:
+      - stop: "No colors configured; set at least one color to a non-black value."
+
   - variables:
       # Next color index to change to.
-      i_next: >
-        {% set idx = 0 %}
-        {% if decrement %}
-          {% set idx = states(color_tracker) | int - 1 %}
-          {% if idx < 0 %}
-            {% set idx = color_count %}
-          {% endif %}
-        {% else %}
-          {% set idx = states(color_tracker) | int + 1 %}
-          {% if idx > color_count %}
-            {% set idx = 0 %}
-          {% endif %}
-        {% endif %}
-        {{ idx }}
+      i_next: >-
+        {% set step = -1 if decrement | default(false) | bool else 1 %}
+        {{ ((states(color_tracker) | int(0)) + step) % (color_count | int) }}
       # Light to interact with
       lights_to_change: "{{
         expand(light)
@@ -207,7 +203,6 @@ sequence:
       entity_id: "{{ lights_to_change }}"
     data:
       xy_color: >-
-        {% set colors = color_rgbs | reject('equalto', [0, 0, 0]) | list %}
         {% set rgb = colors[i_next | int] %}
         {% set r, g, b = rgb[0]/255, rgb[1]/255, rgb[2]/255 %}
         {% macro linear(c) %}
