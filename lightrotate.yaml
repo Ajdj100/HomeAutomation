@@ -1,13 +1,12 @@
 # This script will step through (forwards or backwards) a list of assigned colors for an RGB light entity
-# Credit: https://gist.github.com/mdolnik/7147b5df4b08f7979afad02a5dd137a2
-# Credit: https://community.home-assistant.io/t/trying-to-cycle-through-colors-on-a-hue-bulb-each-time-a-button-is-pressed/493249/3
+# Credit: https://github.com/nwithan8/configs/blob/5fd9ea779c12444e69d11cf4bc8bf39a028f4506/home_assistant/blueprints/scripts/cycle_color_on_light.yaml
 
 blueprint:
   name: Cycle color on a light
   description: >-
     A script that increments or decrements a color on a light.
   domain: script
-  source_url: https://github.com/nwithan8/configs/blob/5fd9ea779c12444e69d11cf4bc8bf39a028f4506/home_assistant/blueprints/scripts/cycle_color_on_light.yaml
+  source_url: https://github.com/Ajdj100/HomeAutomation/blob/main/lightrotate.yaml
   input:
     light:
       name: Light
@@ -141,11 +140,13 @@ fields:
     name: Transition Time
     description: "Choose the time it takes to move to the next color."
     selector:
-      duration: {}
+      duration:
+        enable_millisecond: true
     default:
       hours: 0
       minutes: 0
-      seconds: 1
+      seconds: 0
+      milliseconds: 400
   decrement:
     name: Decrement
     description: Go backwards instead of forward in the color list
@@ -156,8 +157,12 @@ fields:
 variables:
   light: !input "light"
   color_tracker: !input "color_tracker"
-  transition_seconds: "{{ ((transition.hours)*60*60) + ((transition.minutes)*60)
-    + transition.seconds }}"
+  transition_seconds: >-
+    {{ transition.get('hours', 0) * 3600
+     + transition.get('minutes', 0) * 60
+     + transition.get('seconds', 0)
+     + transition.get('milliseconds', 0) / 1000 }}
+     
   color_rgbs:
     - !input "color_1"
     - !input "color_2"
@@ -171,47 +176,6 @@ variables:
     - !input "color_10"
     - !input "color_11"
     - !input "color_12"
-  # Convert the array of RGB colors to a comma separated list of HSV values.
-  # Exclude any colors set to black.
-  # https://community.home-assistant.io/t/using-hsv-hsb-to-set-colored-lights/15472
-  # https://github.com/home-assistant/core/issues/33678#issuecomment-609424851
-  # https://stackoverflow.com/a/56141280/4147996
-  color_hsv_list_csv: >-
-    {%- set data = namespace(entries=[]) -%}
-    {%- for color_rgb in color_rgbs -%}
-      {%- if color_rgb != [0,0,0] -%}
-        {%- set r = (color_rgb[0]/255) -%}
-        {%- set g = (color_rgb[1]/255) -%}
-        {%- set b = (color_rgb[2]/255) -%}
-        {%- set maxRGB = max(r,g,b) -%}
-        {%- set minRGB = min(r,g,b) -%}
-        {%- set chroma = maxRGB - minRGB -%}
-        {%- if chroma == 0 -%}
-          {%- set h = 0 -%}
-          {%- set s = 0 -%}
-          {%- set v = maxRGB -%}
-        {%- else -%}
-          {%- if r == minRGB -%}
-            {%- set h = 3-((g-b)/chroma) -%}
-          {%- elif b == minRGB -%}
-            {%- set h = 1-((r-g)/chroma) -%}
-          {%- else -%}
-            {%- set h = 5-((b-r)/chroma) -%}
-          {%- endif -%}
-          {%- set h = 60 * h -%}
-          {%- set s = chroma / maxRGB -%}
-          {%- set v = maxRGB -%}
-        {%- endif -%}
-        {%- set h = h|round(2)|string -%}
-        {%- set s = s|round(2)|string -%}
-        {%- set v = v|round(2)|string -%}
-        {%- set comma_sep = h + "|" + s + "|" + v -%}
-        {%- set data.entries = data.entries + [comma_sep] -%}
-      {%- endif -%}
-    {%- endfor -%}
-    {{ data.entries | join(",") }}
-  color_hsv_list: '{{ color_hsv_list_csv.split(",") }}'
-  color_count: "{{ color_hsv_list | length | int - 1}}"
 
 sequence:
   - variables:
